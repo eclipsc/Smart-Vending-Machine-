@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Vending Pro - Subway Station</title>
+    <style>
+        :root {
+            --primary: #68B0AB;
+            --secondary: #C8D5B9;
+            --bg: #FAF3DD;
+            --accent: #8FC0A9;
+            --text: #696D7D;
+            --glass: rgba(255, 255, 255, 0.8);
+        }
+
+        body {
+            background-color: var(--bg);
+            font-family: 'Segoe UI', Roboto, sans-serif;
+            color: var(--text);
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        /* 1. Splash Screen */
+        #splash-page {
+            text-align: center;
+            cursor: pointer;
+            padding: 60px;
+            background: var(--glass);
+            border: 8px solid var(--primary);
+            border-radius: 40px;
+            backdrop-filter: blur(10px);
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        #splash-page:hover { transform: scale(1.02); box-shadow: 0 20px 40px rgba(0,0,0,0.1); }
+        #splash-page h1 { font-size: 3rem; color: var(--primary); margin: 0; letter-spacing: 2px; }
+
+        /* 2. Extended Machine Container */
+        #machine-container {
+            display: none;
+            flex-direction: column;
+            width: 95%;
+            max-width: 550px;
+            height: 95vh; /* Extends to almost full screen height */
+            background: var(--glass);
+            backdrop-filter: blur(15px);
+            border-radius: 30px;
+            border: 1px solid rgba(255,255,255,0.3);
+            box-shadow: 0 25px 50px rgba(0,0,0,0.1);
+            padding: 20px;
+            box-sizing: border-box;
+            animation: slideUp 0.6s ease-out;
+        }
+
+        /* Scrollable Image Area */
+        .vending-viewport {
+            flex: 1; /* Takes up all available top space */
+            width: 100%;
+            overflow-y: auto;
+            border-radius: 20px;
+            background: #fff;
+            margin-bottom: 20px;
+            border: 4px solid #fff;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.05);
+        }
+
+        .vending-img {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        /* Digital UI Components */
+        .status-panel {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .balance-badge {
+            background: var(--primary);
+            color: white;
+            padding: 12px 25px;
+            border-radius: 15px;
+            font-weight: bold;
+            font-size: 1.2rem;
+            box-shadow: 0 4px 15px rgba(104, 176, 171, 0.4);
+        }
+
+        #feedback-display {
+            background: #2b2b2b;
+            color: #50fa7b; /* Matrix/Terminal green */
+            padding: 15px;
+            border-radius: 12px;
+            font-family: 'Courier New', monospace;
+            text-align: center;
+            width: 100%;
+            box-sizing: border-box;
+            border-left: 5px solid var(--accent);
+            margin-bottom: 15px;
+        }
+
+        /* Controls Grid */
+        .keypad {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            max-height: 220px;
+            overflow-y: auto;
+            padding: 5px;
+        }
+
+        button {
+            background: white;
+            border: 2px solid var(--secondary);
+            padding: 12px 5px;
+            border-radius: 12px;
+            cursor: pointer;
+            font-weight: 700;
+            color: var(--text);
+            transition: all 0.2s ease;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        button:hover {
+            background: var(--accent);
+            color: white;
+            border-color: var(--accent);
+            transform: translateY(-3px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+
+        .price-tag { font-size: 0.7rem; font-weight: 400; margin-top: 5px; opacity: 0.8; }
+
+        /* Extended Feature: Transaction History */
+        .history-panel {
+            margin-top: 15px;
+            font-size: 0.8rem;
+            color: #999;
+            border-top: 1px solid #ddd;
+            padding-top: 10px;
+            height: 60px;
+            overflow-y: hidden;
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Custom Scrollbar for Aesthetics */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-thumb { background: var(--secondary); border-radius: 10px; }
+    </style>
+</head>
+<body>
+
+    <div id="splash-page" onclick="initMachine()">
+        <h1>SMART VENDING</h1>
+        <p>UNIT #101 | EST. 2024</p>
+        <div style="margin-top: 20px; font-weight: bold; color: var(--primary);">[ TOUCH TO START ]</div>
+    </div>
+
+    <div id="machine-container">
+        <div class="vending-viewport">
+            <img src="https://i.imgur.com/qbcyRWG.png" class="vending-img" alt="Vending Machine">
+        </div>
+
+        <div class="status-panel">
+            <div class="balance-badge">💰 $<span id="balance">15.00</span></div>
+            <button onclick="addFunds()" style="padding: 10px; border-radius: 50%; width: 45px; height: 45px;">+</button>
+        </div>
+        
+        <div id="feedback-display">SYSTEM ONLINE: SELECT ITEM</div>
+
+        <div class="keypad">
+            <script>
+                const categories = [
+                    {prefix: 'S', price: 1.25, count: 8},
+                    {prefix: 'H', price: 1.75, count: 8},
+                    {prefix: 'P', price: 1.50, count: 4},
+                    {prefix: 'N', price: 2.00, count: 4},
+                    {prefix: 'C', price: 1.00, count: 8}
+                ];
+                
+                categories.forEach(cat => {
+                    for(let i=1; i<=cat.count; i++) {
+                        document.write(`<button onclick="handlePurchase('${cat.prefix}${i}', ${cat.price})">
+                            ${cat.prefix}${i} <span class="price-tag">$${cat.price.toFixed(2)}</span>
+                        </button>`);
+                    }
+                });
+            </script>
+        </div>
+
+        <div class="history-panel" id="log">
+            Recent Activity: Machine initialized...
+        </div>
+    </div>
+
+    <script>
+        let userWallet = 15.00;
+
+        function initMachine() {
+            document.getElementById('splash-page').style.display = 'none';
+            document.getElementById('machine-container').style.display = 'flex';
+        }
+		// Allows the user to increase their budget :)
+        function addFunds() {
+            userWallet += 5.00;
+            document.getElementById('balance').innerText = userWallet.toFixed(2);
+            updateLog("Added $5.00 to balance.");
+        }
+
+        function updateLog(msg) {
+            const log = document.getElementById('log');
+            log.innerHTML = `> ${msg}<br>` + log.innerHTML;
+        }
+
+        
+        function handlePurchase(code, cost) {
+            const screen = document.getElementById('feedback-display');
+            const walletDisplay = document.getElementById('balance');
+
+            // Pre-check logic -- this sees if the user has spent all their money
+            if (userWallet < cost) {
+                screen.style.color = "#ff5555";
+                screen.innerText = "⚠️ ERROR: INSUFFICIENT FUNDS";
+                return;
+            }
+
+            let itemName = "";
+
+            // Switch Statements
+            switch (code) {
+                case "S1": case "S2": case "S3": case "S4": case "S5": case "S6": case "S7": case "S8":
+                    itemName = "Premium Soda";
+                    break; 
+                case "H1": case "H2": case "H3": case "H4": case "H5": case "H6": case "H7": case "H8":
+                    itemName = "Artisan Chocolate";
+                    break;
+                case "P1": case "P2": case "P3": case "P4":
+                    itemName = "Gourmet Chips";
+                    break;
+                case "N1": case "N2": case "N3": case "N4":
+                    itemName = "Roasted Nuts";
+                    break;
+                case "C1": case "C2": case "C3": case "C4": case "C5": case "C6": case "C7": case "C8":
+                    itemName = "Sweet Candy";
+                    break;
+                default:
+                    screen.innerText = "⚠️ SELECTION ERROR";
+                    return;
+            }
+
+            // Executes the Transaction
+            userWallet -= cost;
+            screen.style.color = "#50fa7b";
+            screen.innerText = `DISPENSING ${code}: ${itemName} ✅`;
+            walletDisplay.innerText = userWallet.toFixed(2);
+            updateLog(`Purchased ${itemName} (${code}) for $${cost.toFixed(2)}`);
+        }
+    </script>
+</body>
+</html>
